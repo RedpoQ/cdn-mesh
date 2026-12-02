@@ -27,6 +27,10 @@
 
 ---
 
+<p align="center">
+  <img src="assets/demo.gif" width="820" alt="One run: scan on the gateway, the selected entrance on the VPS, one changed line in the subscription">
+</p>
+
 ## Is this for you?
 
 **Yes, if** you already run a VLESS/XHTTP node behind Cloudflare, own a Linux VPS, and have a gateway that runs Linux programs — OpenWrt, ImmortalWrt, iStoreOS, Padavan, Merlin, a Debian soft router, or a NAS — and you want the fastest entrance for *your* broadband to keep updating in Mihomo by itself.

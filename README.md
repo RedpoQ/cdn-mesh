@@ -27,6 +27,10 @@
 
 ---
 
+<p align="center">
+  <img src="assets/demo.gif" width="820" alt="一次完整流程：网关扫描、VPS 选中入口、订阅里只有 server 一行变化">
+</p>
+
 ## 先判断适不适合你
 
 **适合**：你已经有一个走 Cloudflare 的 VLESS/XHTTP 节点、一台 Linux VPS、一台能跑 Linux 程序的网关（OpenWrt、ImmortalWrt、iStoreOS、Padavan、Merlin、Debian 软路由或 NAS 都行），并且希望"用我家这条宽带最快的入口"能一直自动更新到 Mihomo。
