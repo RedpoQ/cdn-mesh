@@ -13,7 +13,7 @@ set -eu
 
 # Extended regex, case-insensitive. Add a pattern when a new deployment detail
 # must never appear; do not add anything an ordinary fixture would contain.
-patterns='redpoq\.(de5\.net|[a-z0-9-]+\.)'
+patterns='de5\.net'
 patterns="$patterns"'|23\.226\.132\.|198\.84\.84\.'
 patterns="$patterns"'|racknerd'
 patterns="$patterns"'|BEGIN (RSA|OPENSSH|EC|DSA) PRIVATE KEY'
