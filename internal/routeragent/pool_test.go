@@ -119,7 +119,7 @@ func TestSamplingUsesPreferredBlocksAndKeepsExploration(t *testing.T) {
 	if err := os.WriteFile(source, []byte("104.16.0.0/13\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	preferred := []string{"104.16.18.0/24", "104.20.7.0/24", "10.0.0.0/24"} // last one is outside the space
+	preferred := []string{"104.16.18.0/24", "104.20.7.0/24", "192.0.2.0/24"} // last one is outside the space
 	rnd := mrand.New(mrand.NewSource(7))
 	if err := writeBoundedCIDRs(source, target, 12, []string{"104.16.99.99"}, preferred, rnd); err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestSamplingUsesPreferredBlocksAndKeepsExploration(t *testing.T) {
 			t.Fatalf("sample missing %s: %v", want, lines)
 		}
 	}
-	if found["10.0.0.0/24"] {
+	if found["192.0.2.0/24"] {
 		t.Fatal("sampled a block outside the configured Cloudflare space")
 	}
 }

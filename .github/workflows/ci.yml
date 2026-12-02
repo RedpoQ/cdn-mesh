@@ -29,6 +29,14 @@ jobs:
       - name: reliability tests
         run: go test -race -v ./internal/routeragent -run 'TestAgentLock|TestResultFile'
 
+  privacy:
+    # A public repository keeps every commit forever, so a real hostname or
+    # server address in a fixture has to fail before it is pushed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/check-no-private-infra.sh
+
   build:
     runs-on: ubuntu-latest
     strategy:

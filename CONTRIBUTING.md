@@ -28,6 +28,11 @@ sh verify/run.sh
 protocol against a TLA+ model and against the real controller. A model change
 without a matching code change, or the reverse, fails it on purpose.
 
+`scripts/check-no-private-infra.sh` fails when a real hostname, server address or
+provider name slips into a commit. This repository is developed in public, and a
+fixture is as public as the README: use `sub.example.com` for hosts and
+`192.0.2.x` for addresses that must not route anywhere.
+
 To build what users download:
 
 ```sh
