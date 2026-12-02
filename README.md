@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh-openwrt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh-openwrt?display_name=tag" alt="Release"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh-openwrt/total" alt="Downloads"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh-router?display_name=tag" alt="Release"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh-router/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/Go-1.24-00ADD8?logo=go" alt="Go 1.24">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
   <a href="README.en.md">English</a> ·
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases/latest">下载</a> ·
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest">下载</a> ·
   <a href="docs/setup.md">安装</a> ·
   <a href="docs/operations.md">运维</a> ·
   <a href="#常见问题">常见问题</a>
@@ -29,11 +29,24 @@
 
 ## 先判断适不适合你
 
-**适合**：你已经有一个走 Cloudflare 的 VLESS/XHTTP 节点、一台 Linux VPS、一台 OpenWrt 路由器，并且希望"用我家这条宽带最快的入口"能一直自动更新到 Mihomo。
+**适合**：你已经有一个走 Cloudflare 的 VLESS/XHTTP 节点、一台 Linux VPS、一台能跑 Linux 程序的网关（OpenWrt、ImmortalWrt、iStoreOS、Padavan、Merlin、Debian 软路由或 NAS 都行），并且希望"用我家这条宽带最快的入口"能一直自动更新到 Mihomo。
 
 **不适合**：还没有节点、想从零搭机场；只想在本机改一次 PassWall/OpenClash；需要把优选 IP 同步到 DNS 解析；用 v2rayN 或 sing-box 客户端。这几件事都有更合适的工具（见[对比](#和现成方案比)）。
 
-要求：路由器是 arm64/amd64/armv5-7/mips/386 之一、约 15 MiB 可用存储、默认路由是直连 WAN；客户端内核支持 XHTTP（[Mihomo v1.19.22+](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.22)）。
+要求：网关是 arm64/amd64/armv5-7/mips/386 之一、约 15 MiB 可用存储、有 cron 或 systemd timer、默认路由是直连 WAN；客户端内核支持 XHTTP（[Mihomo v1.19.22+](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.22)）。
+
+## 跑在什么上面
+
+路由器程序是静态 Go 二进制，只依赖 Linux、`/proc` 和定时器，没有 OpenWrt 专用调用。
+
+| 平台 | 状态 |
+|---|---|
+| OpenWrt、ImmortalWrt、iStoreOS、GL.iNet 固件 | **已验证**（真机 arm64 + cron） |
+| Padavan、AsusWRT/Merlin、FreshTomato、DD-WRT | 可用：Linux + crond，CFST 需手动放置 |
+| Debian/Ubuntu 软路由、x86 小主机、NAS（Unraid、OMV、DSM） | 可用：用 systemd timer 或 cron |
+| EdgeOS / VyOS | 可用：Debian 系，静态二进制直接跑 |
+| MikroTik RouterOS | 不支持：无法运行外部 Linux 二进制 |
+| pfSense / OPNsense | 暂不支持：FreeBSD，目前没有对应构建 |
 
 ## 订阅里到底变了什么
 
@@ -74,7 +87,7 @@ CDN Mesh 把这三件事做成一条闭环：测量（路由器）→ 决策与�
 | [luci-app-cloudflare-ip](https://github.com/hello-yunshu/luci-app-cloudflare-ip) 等 LuCI 插件 | 路由器测速后改本机 PassWall/OpenClash | 只在本机用，其他设备要另配 | 只要本机节点变快 |
 | [openwrt-cf-auto](https://github.com/ChEnLeo-7/openwrt-cf-auto) | 路由器测速写入 Gist 供订阅使用 | 已有 EdgeTunnel 类方案 | EdgeTunnel 用户 |
 | [Worker-Vless2sub](https://github.com/cmliu/WorkerVless2sub) / [CFPilot](https://github.com/xmwengxing/CFPilot) | 批量生成优选订阅 / 一体化面板 | 从零搭建，或希望有 Web 界面 | 想整套新建 |
-| **CDN Mesh** | 测速 → **真隧道验证** → 固定订阅 → 回滚 | 已有 XHTTP 节点、VPS、OpenWrt | 节点已在跑，只想持续维护入口 |
+| **CDN Mesh** | 测速 → **真隧道验证** → 固定订阅 → 回滚 | 已有 XHTTP 节点、VPS、能跑 cron 的 Linux 网关 | 节点已在跑，只想持续维护入口 |
 
 它**不做**这些，也不会碰你的现有配置：不改面板节点、不改 Cloudflare DNS、不改 cloudflared 配置、不托管流量、没有 Web 面板。控制器只绑回环，通过你现有的 Tunnel 或反向代理提供 HTTPS。
 

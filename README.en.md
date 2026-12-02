@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh-openwrt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh-openwrt?display_name=tag" alt="Release"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh-openwrt/total" alt="Downloads"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh-router?display_name=tag" alt="Release"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh-router/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/Go-1.24-00ADD8?logo=go" alt="Go 1.24">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
   <a href="README.md">简体中文</a> ·
-  <a href="https://github.com/RedpoQ/cdn-mesh-openwrt/releases/latest">Download</a> ·
+  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest">Download</a> ·
   <a href="docs/setup.md">Setup</a> ·
   <a href="docs/operations.md">Operations</a> ·
   <a href="#faq">FAQ</a>
@@ -29,11 +29,24 @@
 
 ## Is this for you?
 
-**Yes, if** you already run a VLESS/XHTTP node behind Cloudflare, own a Linux VPS, and want the fastest entrance for *your* broadband to keep updating in Mihomo by itself.
+**Yes, if** you already run a VLESS/XHTTP node behind Cloudflare, own a Linux VPS, and have a gateway that runs Linux programs — OpenWrt, ImmortalWrt, iStoreOS, Padavan, Merlin, a Debian soft router, or a NAS — and you want the fastest entrance for *your* broadband to keep updating in Mihomo by itself.
 
 **No, if** you are starting from nothing, only want to change nodes on the router itself, want preferred IPs written into DNS, or use a v2rayN/sing-box client. Better tools exist for those (see [how it compares](#how-it-compares)).
 
-Requirements: a router on arm64/amd64/armv5-7/mips/386 with about 15 MiB free, a direct WAN default route, and a client core with XHTTP support ([Mihomo v1.19.22+](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.22)).
+Requirements: a gateway on arm64/amd64/armv5-7/mips/386 with about 15 MiB free, cron or a systemd timer, a direct WAN default route, and a client core with XHTTP support ([Mihomo v1.19.22+](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.22)).
+
+## Where it runs
+
+The router side is a static Go binary. It needs Linux, `/proc`, and a scheduler; there is no OpenWrt-specific call in it.
+
+| Platform | Status |
+|---|---|
+| OpenWrt, ImmortalWrt, iStoreOS, GL.iNet firmware | **Verified** (arm64 device, cron) |
+| Padavan, AsusWRT/Merlin, FreshTomato, DD-WRT | Works: Linux plus crond; install CFST by hand |
+| Debian/Ubuntu soft routers, x86 boxes, NAS (Unraid, OMV, DSM) | Works: use a systemd timer or cron |
+| EdgeOS / VyOS | Works: Debian-based, the static binary runs directly |
+| MikroTik RouterOS | Not supported: it cannot run an external Linux binary |
+| pfSense / OPNsense | Not yet: FreeBSD, and there is no build for it |
 
 ## What actually changes
 
@@ -74,7 +87,7 @@ CDN Mesh closes that loop: measure on the router, decide and verify on the VPS, 
 | [luci-app-cloudflare-ip](https://github.com/hello-yunshu/luci-app-cloudflare-ip) and similar | Measures on the router, edits local PassWall/OpenClash | Other devices need their own setup | Making the router's own node faster |
 | [openwrt-cf-auto](https://github.com/ChEnLeo-7/openwrt-cf-auto) | Measures on the router, publishes to a Gist | An EdgeTunnel-style deployment | EdgeTunnel users |
 | [Worker-Vless2sub](https://github.com/cmliu/WorkerVless2sub) / [CFPilot](https://github.com/xmwengxing/CFPilot) | Generates preferred-IP subscriptions / all-in-one panel | Building from scratch, or wanting a UI | Starting a new setup |
-| **CDN Mesh** | Measure → **verify through the tunnel** → stable subscription → rollback | Existing XHTTP node, VPS, OpenWrt | Keeping an existing node's entrance current |
+| **CDN Mesh** | Measure → **verify through the tunnel** → stable subscription → rollback | Existing XHTTP node, VPS, a Linux gateway with cron | Keeping an existing node's entrance current |
 
 What it deliberately does **not** do: edit panel nodes, write Cloudflare DNS, change your cloudflared config, carry traffic, or ship a web UI. The controller binds to loopback and is exposed through your existing Tunnel or reverse proxy.
 

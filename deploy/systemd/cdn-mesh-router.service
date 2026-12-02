@@ -1,0 +1,15 @@
+[Unit]
+Description=CDN Mesh router scan
+Documentation=https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/setup.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/cdn-mesh router run --config /etc/cdn-mesh/router.json --log /var/log/cdn-mesh.log --max-log-mib 1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes

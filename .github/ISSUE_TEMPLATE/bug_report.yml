@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        先看 [常见问题](https://github.com/RedpoQ/cdn-mesh-openwrt#常见问题) 与 [运维文档](https://github.com/RedpoQ/cdn-mesh-openwrt/blob/main/docs/operations.md)。
+        先看 [常见问题](https://github.com/RedpoQ/cdn-mesh-router#常见问题) 与 [运维文档](https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/operations.md)。
         **不要粘贴 UUID、订阅 URL、令牌、真实主机名或真实 IP**，用占位符代替。
   - type: input
     id: version

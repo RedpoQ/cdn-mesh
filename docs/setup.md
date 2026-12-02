@@ -4,7 +4,7 @@
 
 ### 1. Get the binaries and inspect a node
 
-Download the matching files from [Releases](https://github.com/RedpoQ/cdn-mesh-openwrt/releases). Each release publishes the full VPS binary for Linux AMD64/ARM64 and Windows AMD64, plus a router package for every supported architecture, each with its own checksum, and a combined `SHA256SUMS`.
+Download the matching files from [Releases](https://github.com/RedpoQ/cdn-mesh-router/releases). Each release publishes the full VPS binary for Linux AMD64/ARM64 and Windows AMD64, plus a router package for every supported architecture, each with its own checksum, and a combined `SHA256SUMS`.
 
 | Target | Asset |
 | --- | --- |
@@ -21,7 +21,7 @@ mkdir -p bin
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/cdn-mesh-linux-amd64 ./cmd/cdn-mesh
 ```
 
-The router archive contains the `cdn-mesh` binary and comes with a SHA-256 checksum. See the [OpenWrt architecture matrix](../.agents/skills/cdn-mesh-deploy/references/openwrt.md#architecture-mapping) for older ARM, MIPS, and x86 routers.
+The router archive contains the `cdn-mesh` binary and comes with a SHA-256 checksum. See the [architecture matrix](../.agents/skills/cdn-mesh-deploy/references/openwrt.md#architecture-mapping) for older ARM, MIPS, and x86 gateways. The binary is static and expects Linux only; OpenWrt is the verified reference platform, and [Where it runs](../README.en.md#where-it-runs) lists other Linux gateways.
 
 On a trusted machine, run discovery against a local subscription file. Copy the ID for your VLESS/XHTTP CDN node into the template command. The example uses `sj` as the VPS ID.
 
@@ -34,10 +34,10 @@ cdn-mesh template --source-file subscription.yaml --select '<node-id>' \
 
 Discovery also recognizes several other subscription formats. Template generation and subscription output use Clash/Mihomo YAML. The built-in tunnel probe requires one VLESS/XHTTP CDN node per VPS template. Keep the generated template on the VPS because it contains the node's credentials.
 
-### 2. Set up the controller and OpenWrt job
+### 2. Set up the controller and the gateway job
 
 1. On the VPS, start from [config.example.json](../config.example.json). Set the VPS IDs, network IDs, token paths, and template directory. Keep the controller bound to loopback. Use the [systemd unit](../deploy/systemd/cdn-mesh.service) and route HTTPS with the [Cloudflare Tunnel example](../deploy/cloudflared/ingress.fragment.yml) or an existing reverse proxy. The [deployment guide](../deploy/README.md) covers a parallel rollout alongside your current subscriptions.
-2. On OpenWrt, start from [router.example.json](../router.example.json). Point `endpoint` at the controller's HTTPS `/measurements` endpoint and match the network, VPS IDs, and upload credentials. With `cdn-mesh` on the router, these commands install CFST, validate the setup, and print the cron entries to install.
+2. On the gateway, start from [router.example.json](../router.example.json). Point `endpoint` at the controller's HTTPS `/measurements` endpoint and match the network, VPS IDs, and upload credentials. With `cdn-mesh` on the gateway, these commands install CFST, validate the setup, and print the cron entries to install.
 
    ```sh
    cdn-mesh router install-cfst --target /usr/bin/cfst
@@ -48,7 +48,7 @@ Discovery also recognizes several other subscription formats. Template generatio
 
    `--check-upload` sends one deliberately invalid measurement: a rejection proves the endpoint, Tunnel route, and token work before you wait for a scan. On the VPS, `cdn-mesh doctor` checks the local tokens and templates and exits non-zero on a real problem.
 
-   Run the scans from the WAN connection you want to optimize. The agent checks for common proxy or TUN default routes before scanning. See the [OpenWrt guide](../.agents/skills/cdn-mesh-deploy/references/openwrt.md) for setup details.
+   Run the scans from the WAN connection you want to optimize. The agent checks for common proxy or TUN default routes before scanning. On OpenWrt and other cron-only firmware, install the printed crontab lines. On systemd hosts, use the bundled [router timer](../deploy/systemd/cdn-mesh-router.timer) instead and pick one schedule, not both. See the [OpenWrt guide](../.agents/skills/cdn-mesh-deploy/references/openwrt.md) for firmware-specific details.
 
 ### 3. Subscribe and check the result
 
@@ -92,8 +92,8 @@ For an end-to-end comparison from your own broadband connection, use [`quality -
 
 ## 中文使用路径
 
-1. 准备已有的 Cloudflare 前置 VLESS/XHTTP 节点、Linux VPS 和 OpenWrt。用 `discover` 确认节点能走 CDN，再用 `template` 生成对应 VPS 的订阅模板。
-2. VPS 运行控制器，OpenWrt 用 `router cron` 生成定时任务。候选来自哪条宽带，由路由器的实际出网决定。
+1. 准备已有的 Cloudflare 前置 VLESS/XHTTP 节点、Linux VPS 和一台能跑 Linux 程序的网关（OpenWrt、ImmortalWrt、iStoreOS、Padavan、Merlin、Debian 软路由或 NAS 均可）。用 `discover` 确认节点能走 CDN，再用 `template` 生成对应 VPS 的订阅模板。
+2. VPS 运行控制器，网关用 `router cron` 生成定时任务（systemd 系统改用 [router timer](../deploy/systemd/cdn-mesh-router.timer)）。候选来自哪条宽带，由网关的实际出网决定。
 3. 用 `status` 确认已选出 IP，把 `/sub/<network>/<vps>/<token>` 加入 Clash/Mihomo。以后点「更新订阅」即可，地址保持固定。先保留已有订阅，确认新订阅能用后再切换。参见 [部署说明](../deploy/README.md)。
 
 ## Reference and development
