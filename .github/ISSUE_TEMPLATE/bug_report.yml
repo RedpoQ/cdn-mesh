@@ -1,0 +1,44 @@
+name: 问题反馈
+description: 部署、测速或换线不符合预期
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先看 [常见问题](https://github.com/RedpoQ/cdn-mesh-openwrt#常见问题) 与 [运维文档](https://github.com/RedpoQ/cdn-mesh-openwrt/blob/main/docs/operations.md)。
+        **不要粘贴 UUID、订阅 URL、令牌、真实主机名或真实 IP**，用占位符代替。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 两侧的输出
+      placeholder: "路由器 v0.5.1 / VPS v0.5.1"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 路由器型号与 OpenWrt 版本、VPS 发行版、客户端与内核版本
+      placeholder: "MT7981 / OpenWrt 24.10、Debian 12、Mihomo v1.19.23"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望发生什么
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+      description: 贴 `cdn-mesh status`、`doctor` 或 `explain --json` 的脱敏输出
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志
+      description: 路由器 `/var/log/cdn-mesh.log` 或 `journalctl -u cdn-mesh` 的片段
+      render: text

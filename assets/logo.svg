@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="CDN Mesh">
+  <rect width="96" height="96" rx="20" fill="#0b1220"/>
+  <path d="M20 62 L48 26 L76 62" fill="none" stroke="#4f8cff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 62 L76 62" fill="none" stroke="#1f2f4d" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="20" cy="62" r="6" fill="#8fb6ff"/>
+  <circle cx="48" cy="26" r="6" fill="#4f8cff"/>
+  <circle cx="76" cy="62" r="6" fill="#8fb6ff"/>
+  <circle cx="48" cy="62" r="5" fill="#f5b544"/>
+</svg>

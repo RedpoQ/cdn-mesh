@@ -1,0 +1,27 @@
+name: 功能或场景
+description: 你希望它支持什么，以及为什么现在做不到
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        路线图上的项目（webhook 告警、URI 输出、IPv6、面板 API）优先按真实场景排期。
+        描述你的场景比描述功能更有用：现在你用什么替代，痛在哪里。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你的场景
+      description: 网络环境、节点与客户端、目前怎么做这件事
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现在为什么不行
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的用法
+      description: 命令、配置字段或输出格式，越具体越好
