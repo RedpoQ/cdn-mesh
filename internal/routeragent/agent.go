@@ -199,7 +199,7 @@ func Scan(ctx context.Context, cfg Config) ([]Candidate, error) {
 	// A block that is slow tonight still reports where its edge sits, and that is
 	// what decides whether it is worth downloading again tomorrow.
 	if raw, _, rawErr := readCandidateCSV(csvPath, 0, 0); rawErr == nil && len(raw) > 0 {
-		updateBlockPool(pool, raw, cfg.Scan.MinSpeed, now)
+		updateBlockPool(pool, raw, cfg.Scan.MinSpeed, cfg.Scan.FastRTTMS, now)
 		if err := saveBlockPool(cfg.PoolFile, pool); err != nil && cfg.Logger != nil {
 			cfg.Logger.Printf("pool save failed: %v", err)
 		}

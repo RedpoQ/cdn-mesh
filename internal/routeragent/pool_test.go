@@ -19,51 +19,62 @@ func TestSlowCandidateStillTeachesThePool(t *testing.T) {
 	updateBlockPool(pool, []Candidate{
 		{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 43.5, SpeedMbps: 76.2},
 		{IP: "104.16.18.28", Colo: "LAX", LatencyMS: 186.0, SpeedMbps: 1.2},
-	}, 5, now)
+	}, 5, 120, now)
 
-	if len(pool.Blocks) != 2 {
-		t.Fatalf("kept %d blocks, want 2", len(pool.Blocks))
+	if len(pool.IPs) != 2 || len(pool.Blocks) != 2 {
+		t.Fatalf("kept %d addresses and %d blocks, want 2 and 2", len(pool.IPs), len(pool.Blocks))
 	}
-	// The 45 ms block is the one worth spending download budget on.
+	// The 43 ms block is the one worth spending download budget on.
 	preferred := preferredBlocks(pool, 120, 4, now)
 	if len(preferred) != 1 || preferred[0] != "104.21.74.0/24" {
 		t.Fatalf("preferred blocks %v, want only the 104.21.74.0/24 block", preferred)
 	}
-	// The slow block is not preferred, but it is remembered, so it is not sampled
-	// again by accident.
-	if pool.Blocks[1].Block != "104.16.18.0/24" || pool.Blocks[1].Fast != 0 {
-		t.Fatalf("slow block not recorded correctly: %+v", pool.Blocks[1])
+	// The far block is remembered too, so it is not sampled again by accident.
+	for _, block := range pool.Blocks {
+		if block.Block == "104.16.18.0/24" && (block.Nearby != 0 || block.BestRTTMS != 186) {
+			t.Fatalf("far block recorded incorrectly: %+v", block)
+		}
 	}
 }
 
-// A block that was good yesterday must not be promoted by one bad evening, and a
-// block that has never cleared the floor must not become a seed.
-func TestPoolKeepsBestSpeedAndSeedsOnlyFastAddresses(t *testing.T) {
+// The first version of the pool keyed distance by /24 and was wrong within one
+// scan: 104.21.74.0/24 gave a 44 ms Hong Kong address and then a 201 ms Seattle
+// one. Distance belongs to the address; a block only remembers the best it has
+// ever offered, and that is what keeps it eligible.
+func TestPoolKeepsBlockReputationWhenAnAddressIsFar(t *testing.T) {
 	now := time.Date(2026, time.December, 2, 21, 0, 0, 0, time.UTC)
 	pool := loadBlockPool("")
-	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 44, SpeedMbps: 76}}, 5, now)
-	updateBlockPool(pool, []Candidate{{IP: "104.21.74.240", Colo: "HKG", LatencyMS: 46, SpeedMbps: 0.3}}, 5, now.Add(time.Hour))
+	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 44, SpeedMbps: 76}}, 5, 120, now)
+	updateBlockPool(pool, []Candidate{{IP: "104.21.74.240", Colo: "SEA", LatencyMS: 201, SpeedMbps: 0.3}}, 5, 120, now.Add(time.Hour))
 
-	if len(pool.Blocks) != 1 {
-		t.Fatalf("same block recorded twice: %+v", pool.Blocks)
+	if len(pool.IPs) != 2 || len(pool.Blocks) != 1 {
+		t.Fatalf("addresses=%d blocks=%d, want 2 and 1", len(pool.IPs), len(pool.Blocks))
 	}
-	entry := pool.Blocks[0]
-	if entry.SpeedMbps != 76 || entry.Fast != 1 || entry.RTTMS != 46 {
-		t.Fatalf("block %+v, want best speed kept, fast count 1, latest RTT 46", entry)
+	block := pool.Blocks[0]
+	if block.BestRTTMS != 44 || block.Nearby != 1 || block.Samples != 2 {
+		t.Fatalf("block %+v, want best 44 ms, one nearby address, two samples", block)
 	}
-	seeds := knownGoodIPs(pool, 5, 3, now.Add(time.Hour))
-	if len(seeds) != 1 || seeds[0] != "104.21.74.240" {
-		t.Fatalf("seeds %v, want the newest address in the fast block", seeds)
+	if preferred := preferredBlocks(pool, 120, 4, now.Add(time.Hour)); len(preferred) != 1 {
+		t.Fatalf("block lost its reputation: %v", preferred)
+	}
+	// Only the address that actually cleared the floor is worth re-measuring as
+	// a host; the far draw from the same block is not.
+	seeds := knownGoodIPs(pool, 5, 4, now.Add(time.Hour))
+	if len(seeds) != 1 || seeds[0] != "104.21.74.239" {
+		t.Fatalf("seeds %v, want only 104.21.74.239", seeds)
 	}
 }
 
-func TestPoolPrunesStaleBlocks(t *testing.T) {
+func TestPoolPrunesStaleKnowledge(t *testing.T) {
 	now := time.Date(2026, time.December, 2, 21, 0, 0, 0, time.UTC)
 	pool := loadBlockPool("")
-	updateBlockPool(pool, []Candidate{{IP: "104.16.18.28", Colo: "LAX", LatencyMS: 186, SpeedMbps: 2}}, 5, now.Add(-30*24*time.Hour))
-	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 43, SpeedMbps: 76}}, 5, now)
+	updateBlockPool(pool, []Candidate{{IP: "104.16.18.28", Colo: "LAX", LatencyMS: 186, SpeedMbps: 2}}, 5, 120, now.Add(-30*24*time.Hour))
+	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 43, SpeedMbps: 76}}, 5, 120, now)
 	if len(pool.Blocks) != 1 || pool.Blocks[0].Block != "104.21.74.0/24" {
 		t.Fatalf("stale block survived: %+v", pool.Blocks)
+	}
+	if len(pool.IPs) != 1 || pool.IPs[0].IP != "104.21.74.239" {
+		t.Fatalf("stale address survived: %+v", pool.IPs)
 	}
 }
 
@@ -72,19 +83,20 @@ func TestPoolFileRoundTripAndDamage(t *testing.T) {
 	path := filepath.Join(root, "pool.json")
 	now := time.Now().UTC()
 	pool := loadBlockPool(path)
-	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 43.5, SpeedMbps: 76}}, 5, now)
+	updateBlockPool(pool, []Candidate{{IP: "104.21.74.239", Colo: "HKG", LatencyMS: 43.5, SpeedMbps: 76}}, 5, 120, now)
 	if err := saveBlockPool(path, pool); err != nil {
 		t.Fatal(err)
 	}
-	if reloaded := loadBlockPool(path); len(reloaded.Blocks) != 1 {
-		t.Fatalf("reloaded %d blocks, want 1", len(reloaded.Blocks))
+	reloaded := loadBlockPool(path)
+	if len(reloaded.Blocks) != 1 || len(reloaded.IPs) != 1 {
+		t.Fatalf("reloaded %d blocks and %d addresses, want 1 and 1", len(reloaded.Blocks), len(reloaded.IPs))
 	}
 	// A truncated file must not stop a scan; it just means no knowledge yet.
 	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if damaged := loadBlockPool(path); len(damaged.Blocks) != 0 {
-		t.Fatalf("damaged pool kept %d blocks", len(damaged.Blocks))
+	if damaged := loadBlockPool(path); len(damaged.Blocks) != 0 || len(damaged.IPs) != 0 {
+		t.Fatalf("damaged pool kept %d blocks and %d addresses", len(damaged.Blocks), len(damaged.IPs))
 	}
 }
 
