@@ -163,7 +163,7 @@ func TestWriteBoundedCIDRs(t *testing.T) {
 	source := filepath.Join(root, "ip.txt")
 	target := filepath.Join(root, "bounded.txt")
 	_ = os.WriteFile(source, []byte("104.16.0.0/12\n172.64.0.0/24\n"), 0o600)
-	if err := writeBoundedCIDRs(source, target, 8, "", nil); err != nil {
+	if err := writeBoundedCIDRs(source, target, 8, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(target)
@@ -190,7 +190,7 @@ func TestScanExploresNewBlocks(t *testing.T) {
 	scan := func(seed int64) []string {
 		target := filepath.Join(root, "bounded.txt")
 		rnd := mrand.New(mrand.NewSource(seed))
-		if err := writeBoundedCIDRs(source, target, 16, "", rnd); err != nil {
+		if err := writeBoundedCIDRs(source, target, 16, nil, nil, rnd); err != nil {
 			t.Fatal(err)
 		}
 		data, _ := os.ReadFile(target)

@@ -163,7 +163,20 @@ func Scan(ctx context.Context, cfg Config) ([]Candidate, error) {
 	// slice of Cloudflare's space, which is the only way a better /24 that was
 	// never sampled can ever be discovered.
 	rnd := mrand.New(mrand.NewSource(time.Now().UnixNano()))
-	if err := writeBoundedCIDRs(cfg.CIDRFile, cidrPath, cfg.MaxCandidates, cfg.SeedFile, rnd); err != nil {
+	now := time.Now()
+	pool := loadBlockPool(cfg.PoolFile)
+	seeds := append(seedIPsFromCSV(cfg.SeedFile, cfg.TopN), knownGoodIPs(pool, cfg.Scan.MinSpeed, cfg.TopN, now)...)
+	seeds = uniqueStrings(seeds)
+	preferredLimit := int(float64(cfg.MaxCandidates) * cfg.Scan.PreferredShare)
+	if preferredLimit > cfg.MaxCandidates-3 {
+		preferredLimit = cfg.MaxCandidates - 3
+	}
+	preferred := preferredBlocks(pool, cfg.Scan.FastRTTMS, preferredLimit, now)
+	if cfg.Logger != nil {
+		cfg.Logger.Printf("sampling blocks=%d preferred=%d seeds=%d known_blocks=%d fast_rtt_ms=%.0f",
+			cfg.MaxCandidates, len(preferred), len(seeds), len(pool.Blocks), cfg.Scan.FastRTTMS)
+	}
+	if err := writeBoundedCIDRs(cfg.CIDRFile, cidrPath, cfg.MaxCandidates, seeds, preferred, rnd); err != nil {
 		return nil, err
 	}
 	args := []string{
@@ -181,6 +194,15 @@ func Scan(ctx context.Context, cfg Config) ([]Candidate, error) {
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("cfst failed: %w", err)
+	}
+	// Record what CFST actually measured before the speed floor removes anything.
+	// A block that is slow tonight still reports where its edge sits, and that is
+	// what decides whether it is worth downloading again tomorrow.
+	if raw, _, rawErr := readCandidateCSV(csvPath, 0, 0); rawErr == nil && len(raw) > 0 {
+		updateBlockPool(pool, raw, cfg.Scan.MinSpeed, now)
+		if err := saveBlockPool(cfg.PoolFile, pool); err != nil && cfg.Logger != nil {
+			cfg.Logger.Printf("pool save failed: %v", err)
+		}
 	}
 	// CFST leaves no CSV when the latency phase finds no candidates. With -sl
 	// disabled, its CSV can also contain untested rows with zero download speed.
@@ -240,7 +262,7 @@ func proxyRoute(iface string) bool {
 // never sampled can never appear in the Top-N, no matter how many scans run.
 const exploreShare = 0.8
 
-func writeBoundedCIDRs(source, target string, max int, seedFile string, rnd *mrand.Rand) error {
+func writeBoundedCIDRs(source, target string, max int, seeds []string, preferred []string, rnd *mrand.Rand) error {
 	data, err := os.ReadFile(source)
 	if err != nil {
 		return err
@@ -267,18 +289,32 @@ func writeBoundedCIDRs(source, target string, max int, seedFile string, rnd *mra
 	if total == 0 {
 		return errors.New("no IPv4 CIDRs found")
 	}
-	var seeds []string
-	if seedFile != "" {
-		if candidates, err := ParseCSV(seedFile, max); err == nil {
-			for _, candidate := range candidates {
-				addr, err := netip.ParseAddr(candidate.IP)
-				if err == nil && addr.Is4() {
-					seeds = append(seeds, netip.PrefixFrom(addr, 32).String())
-				}
+	// Exact hosts come first: a /32 is measured as written, so the edge that is
+	// serving today is re-tested on every scan without spending a block on it.
+	seedPrefixes := make([]string, 0, len(seeds))
+	for _, seed := range seeds {
+		addr, err := netip.ParseAddr(strings.TrimSpace(seed))
+		if err == nil && addr.Is4() {
+			seedPrefixes = append(seedPrefixes, netip.PrefixFrom(addr, 32).String())
+		}
+	}
+	// Preferred blocks are only usable if they fall inside the configured space;
+	// a stale block from a list that no longer contains it would make CFST fail on
+	// an address it was told to scan.
+	var preferredPrefixes []string
+	for _, block := range preferred {
+		prefix, err := netip.ParsePrefix(block)
+		if err != nil || !prefix.Addr().Is4() {
+			continue
+		}
+		for _, allowed := range prefixes {
+			if allowed.Contains(prefix.Addr()) {
+				preferredPrefixes = append(preferredPrefixes, prefix.Masked().String())
+				break
 			}
 		}
 	}
-	exploreMax := max - len(seeds)
+	exploreMax := max - len(seedPrefixes) - len(preferredPrefixes)
 	if exploreMax < 0 {
 		exploreMax = 0
 	}
@@ -319,7 +355,8 @@ func writeBoundedCIDRs(source, target string, max int, seedFile string, rnd *mra
 		}
 	}
 	selected := make([]string, 0, max)
-	selected = append(selected, seeds...)
+	selected = append(selected, seedPrefixes...)
+	selected = append(selected, preferredPrefixes...)
 	index := 0
 	for _, prefix := range prefixes {
 		if prefix.Bits() >= 24 {
@@ -497,6 +534,7 @@ func Run(ctx context.Context, cfg Config, logPath string, maxLogBytes int64) err
 	defer file.Close()
 	logger := log.New(file, "", log.LstdFlags)
 	logger.Printf("start network=%s vps=%v max_candidates=%d", cfg.NetworkID, cfg.VPSIDs, cfg.MaxCandidates)
+	cfg.Logger = logger
 	candidates, err := Scan(ctx, cfg)
 	if err != nil {
 		logger.Printf("scan failed: %v", err)

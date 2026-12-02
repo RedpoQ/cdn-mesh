@@ -8,5 +8,9 @@
   "validate_hosts": {
     "sj": ["sub.example.com"],
     "la": ["rn-la.example.com"]
+  },
+  "scan": {
+    "preferred_share": 0.5,
+    "fast_rtt_ms": 120
   }
 }

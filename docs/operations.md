@@ -273,6 +273,9 @@ Router-side knobs (`router.json`, normally set by the profile):
 | `check.timeout_seconds` | Per-probe budget; a slow edge fails fast. |
 | `scan.download_count` / `scan.download_secs` | Maximum download attempts and seconds per attempt. CFST selects the download candidates by latency. |
 | `scan.min_speed` | Minimum reported CFST download speed (MB/s as shown in its CSV). The router filters results after downloading. If none qualify, it keeps the previous result file and uploads no new measurements. |
+| `pool_file` | Where the router remembers what each /24 block looked like. Defaults to `cdn-mesh-pool.json` beside `result_file`. Delete it to forget everything and fall back to the old fixed-stride sampling. |
+| `scan.fast_rtt_ms` | A block whose last latency is at or under this counts as nearby. 120 ms separates a ~45 ms Hong Kong edge from a ~185 ms Los Angeles one without naming either. |
+| `scan.preferred_share` | Fraction of sampled blocks that the pool may fill with nearby blocks. 0.5 keeps half the budget for exploration, which is the only way an unvisited block can ever be found. |
 
 Sanity check after changing them:
 

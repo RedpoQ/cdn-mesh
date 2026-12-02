@@ -3,6 +3,7 @@ package routeragent
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"strings"
@@ -21,6 +22,13 @@ type ScanConfig struct {
 	MaxLoss       float64 `json:"max_loss"`
 	MinSpeed      float64 `json:"min_speed"`
 	TimeoutSecs   int     `json:"timeout_secs"`
+	// PreferredShare is the fraction of sampled blocks that the pool may fill with
+	// blocks already known to land on a nearby edge. Exploration keeps the rest.
+	PreferredShare float64 `json:"preferred_share"`
+	// FastRTTMS is the round-trip time under which a block counts as nearby. On a
+	// China Mobile line an edge in Hong Kong answers in ~45 ms while Los Angeles
+	// answers in ~185 ms, so the default separates them without naming either.
+	FastRTTMS float64 `json:"fast_rtt_ms"`
 }
 
 // scanDownloadURL is the payload CFST pulls while measuring a candidate.
@@ -56,12 +64,15 @@ type Config struct {
 	CIDRFile        string              `json:"cidr_file"`
 	ResultFile      string              `json:"result_file"`
 	SeedFile        string              `json:"seed_file"`
+	PoolFile        string              `json:"pool_file"`
 	TopN            int                 `json:"top_n"`
 	MaxCandidates   int                 `json:"max_candidates"`
 	ValidateHosts   map[string][]string `json:"validate_hosts"`
 	AllowProxyRoute bool                `json:"allow_proxy_route"`
 	Scan            ScanConfig          `json:"scan"`
 	Check           CheckConfig         `json:"check"`
+	// Logger receives one line per scan describing how the sample was built.
+	Logger *log.Logger `json:"-"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -95,6 +106,7 @@ func LoadConfig(path string) (Config, error) {
 			DownloadCount: spec.Router.DownloadCount, DownloadSecs: spec.Router.DownloadSecs,
 			Port: 443, URL: scanDownloadURL,
 			MaxLoss: 0.2, MinSpeed: 1, TimeoutSecs: spec.Router.ScanTimeoutSecs,
+			PreferredShare: 0.5, FastRTTMS: 120,
 		},
 		Check: CheckConfig{
 			Enabled: spec.Router.CheckEnabled, IntervalMinutes: spec.Router.CheckIntervalMinutes,
@@ -110,6 +122,9 @@ func LoadConfig(path string) (Config, error) {
 	}
 	if cfg.SeedFile == "" {
 		cfg.SeedFile = cfg.ResultFile
+	}
+	if cfg.PoolFile == "" {
+		cfg.PoolFile = defaultPoolPath(cfg.ResultFile)
 	}
 	if len(cfg.VPSIDs) == 0 {
 		for vpsID := range cfg.ValidateHosts {
@@ -177,6 +192,12 @@ func (c Config) Validate() error {
 	}
 	if c.Scan.Port < 1 || c.Scan.Port > 65535 || c.Scan.MaxLoss < 0 || c.Scan.MaxLoss > 1 || c.Scan.MinSpeed <= 0 || c.Scan.TimeoutSecs < 60 || c.Scan.TimeoutSecs > 7200 {
 		return fmt.Errorf("invalid scan limits")
+	}
+	if c.Scan.PreferredShare < 0 || c.Scan.PreferredShare > 0.9 {
+		return fmt.Errorf("preferred_share must be between 0 and 0.9")
+	}
+	if c.Scan.FastRTTMS < 10 || c.Scan.FastRTTMS > 2000 {
+		return fmt.Errorf("fast_rtt_ms must be between 10 and 2000")
 	}
 	scanURL, err := url.Parse(c.Scan.URL)
 	if err != nil || scanURL.Scheme != "https" || scanURL.Host == "" {
