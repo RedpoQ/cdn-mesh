@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="CDN Mesh — Cloudflare ingress for your own VLESS/XHTTP node">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#111c33"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+
+  <g transform="translate(96 96)">
+    <rect width="72" height="72" rx="16" fill="#132444"/>
+    <path d="M16 50 L36 22 L56 50" fill="none" stroke="#4f8cff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 50 L56 50" fill="none" stroke="#22355c" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="16" cy="50" r="5" fill="#8fb6ff"/>
+    <circle cx="36" cy="22" r="5" fill="#4f8cff"/>
+    <circle cx="56" cy="50" r="5" fill="#8fb6ff"/>
+  </g>
+
+  <text x="192" y="146" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="600" fill="#e8eefc">CDN Mesh</text>
+
+  <text x="96" y="262" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" fill="#ffffff">Pick the Cloudflare entrance</text>
+  <text x="96" y="336" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" fill="#ffffff">for your own XHTTP node.</text>
+
+  <text x="96" y="404" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#9db2d6">Measure on your WAN · verify through the tunnel · publish over a stable subscription</text>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24">
+    <rect x="96" y="470" width="244" height="56" rx="12" fill="#132444"/>
+    <text x="118" y="506" fill="#8fb6ff">gateway · CFST scan</text>
+
+    <rect x="392" y="470" width="216" height="56" rx="12" fill="#132444"/>
+    <text x="414" y="506" fill="#8fb6ff">VPS · verify</text>
+
+    <rect x="660" y="470" width="252" height="56" rx="12" fill="#132444"/>
+    <text x="682" y="506" fill="#8fb6ff">Mihomo · refresh</text>
+
+    <path d="M348 498 L384 498" stroke="#3a5a92" stroke-width="3"/>
+    <path d="M616 498 L652 498" stroke="#3a5a92" stroke-width="3"/>
+  </g>
+
+  <text x="96" y="576" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#6d84a8">OpenWrt · ImmortalWrt · iStoreOS · Padavan · Debian soft router · NAS — MIT licensed</text>
+</svg>
