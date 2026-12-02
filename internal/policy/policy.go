@@ -278,15 +278,34 @@ func (e *Engine) decayFactor(at time.Time, now time.Time) float64 {
 
 // effectiveScore is the candidate's current standing: a robust median of the
 // recent window, decayed by age.
+//
+// The median is capped by the newest sample. A stale peak inside the window
+// otherwise outranks reality: one candidate showed 135 Mbps from the median of
+// three samples while its latest measurement was 9.7 Mbps, so the ranking kept
+// treating a route that had just collapsed as a fast one. Upward moves still
+// need the median, so a single lucky measurement cannot promote a candidate.
 func (e *Engine) effectiveScore(c *model.CandidateState, now time.Time) float64 {
 	score := e.windowScore(c, 3)
 	if score == 0 {
 		score = c.Score
 	}
+	if latest := e.latestSampleScore(c); latest > 0 && score > latest {
+		score = latest
+	}
 	if c.LastSeen == nil {
 		return 0
 	}
 	return score * e.decayFactor(*c.LastSeen, now)
+}
+
+// latestSampleScore is the newest sample on the same scale as windowScore, or 0
+// when the state predates the sample window.
+func (e *Engine) latestSampleScore(c *model.CandidateState) float64 {
+	if len(c.Samples) == 0 {
+		return 0
+	}
+	newest := c.Samples[len(c.Samples)-1]
+	return e.Config.LegThroughput(newest.Loss, newest.SpeedMbps)
 }
 
 // referenceScore is the same decayed scale applied to the historical peak, so
