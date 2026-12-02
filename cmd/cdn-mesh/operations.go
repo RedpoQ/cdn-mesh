@@ -535,25 +535,71 @@ func explainCmd(args []string) error {
 	if candidates, ok := entry["candidates"].([]any); ok {
 		for _, item := range candidates {
 			candidate, _ := item.(map[string]any)
-			real := ""
-			if speed, _ := candidate["real_speed_mbps"].(float64); speed > 0 {
-				handshake, _ := candidate["real_handshake_ms"].(float64)
-				real = fmt.Sprintf(" real=%5.2fMbps handshake=%5.1fms", speed, handshake)
-			}
-			probe := ""
-			if latency, _ := candidate["probe_latency_ms"].(float64); latency > 0 {
-				probes, _ := candidate["probes"].(float64)
-				probe = fmt.Sprintf(" path=%5.1fms(n=%d)", latency, int(probes))
-			}
-			fmt.Printf("  %-16s %-10s mbps=%6.2f window=%6.2f peak=%6.2f loss=%4.2f latency=%6.1fms speed=%5.2fMbps%s%s %s\n",
-				candidate["ip"], candidate["status"], candidate["throughput_mbps"], candidate["window_mbps"],
-				candidate["peak_mbps"], candidate["loss"], candidate["latency_ms"], candidate["speed_mbps"], real, probe, candidate["colo"])
+			fmt.Println(explainLine(candidate, time.Now()))
 		}
 	}
 	if eligible, ok := entry["eligible"].(float64); ok {
 		fmt.Printf("eligible candidates: %d of %v\n", int(eligible), entry["candidate_count"])
 	}
 	return nil
+}
+
+// explainLine renders one candidate the way the engine saw it. The number that
+// decides a route is the standing, so it leads; the raw window and the newest
+// sample follow so a capped score reads as capped instead of looking wrong.
+func explainLine(candidate map[string]any, now time.Time) string {
+	number := func(key string) float64 {
+		value, _ := candidate[key].(float64)
+		return value
+	}
+	client := number("speed_mbps")
+	window := number("window_mbps")
+	standing := number("standing_mbps")
+
+	clientText := fmt.Sprintf("client=%6.2f", client)
+	// Only call it capped when the window would have changed the outcome; a one
+	// percent difference is noise, not a story about a collapsed sample.
+	if window > client*1.15 {
+		clientText = fmt.Sprintf("client=%6.2f (window %6.2f capped)", client, window)
+	}
+	realText := "real=     -"
+	if speed := number("real_speed_mbps"); speed > 0 {
+		realText = fmt.Sprintf("real=%6.2f", speed)
+	}
+	pathText := ""
+	if latency := number("probe_latency_ms"); latency > 0 {
+		pathText = fmt.Sprintf(" path=%5.1fms", latency)
+	}
+	ageText := ""
+	if stamp, ok := candidate["last_seen"].(string); ok && stamp != "" {
+		if at, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
+			ageText = " seen=" + humanAge(now.Sub(at))
+		}
+	}
+	return fmt.Sprintf("  %-16s %-9s standing=%7.2f  %s  %s loss=%4.2f %5.1fms%s%s%s",
+		candidate["ip"], candidate["status"], standing, clientText, realText,
+		number("loss"), number("latency_ms"), pathText, ageText, coloText(candidate))
+}
+
+func coloText(candidate map[string]any) string {
+	colo, _ := candidate["colo"].(string)
+	if colo == "" {
+		return ""
+	}
+	return " " + colo
+}
+
+func humanAge(age time.Duration) string {
+	switch {
+	case age < time.Minute:
+		return "now"
+	case age < time.Hour:
+		return fmt.Sprintf("%dm", int(age.Minutes()))
+	case age < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(age.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(age.Hours()/24))
+	}
 }
 
 func adminTargetCmd(action string, args []string, withIP bool) error {
