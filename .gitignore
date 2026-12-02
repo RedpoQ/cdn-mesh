@@ -1,0 +1,7 @@
+/bin/
+*.token
+*.log
+__pycache__/
+verify/publication/.tools/
+verify/publication/.work/
+verify/publication/states/

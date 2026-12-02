@@ -1,0 +1,41 @@
+{
+  "network_id": "mobile-home",
+  "vps_id": "sj",
+  "active_ip": "104.21.74.239",
+  "decision_version": 2,
+  "last_decision_at": "2026-11-29T20:45:12.592628211Z",
+  "candidates": {
+    "104.21.74.239": {
+      "ip": "104.21.74.239",
+      "status": "active",
+      "successes": 4,
+      "failures": 0,
+      "consecutive_failures": 0,
+      "probe_failures": 0,
+      "last_score": 66.49,
+      "best_score": 66.49,
+      "last_loss": 0,
+      "last_speed_mbps": 31.92,
+      "last_latency_ms": 48.01,
+      "last_colo": "HKG",
+      "last_seen": "2026-11-29T20:45:12.592628211Z",
+      "validated": true
+    },
+    "104.21.93.201": {
+      "ip": "104.21.93.201",
+      "status": "rejected",
+      "successes": 0,
+      "failures": 3,
+      "consecutive_failures": 3,
+      "probe_failures": 0,
+      "last_score": 0.5,
+      "best_score": 26.83,
+      "last_loss": 0.9,
+      "last_speed_mbps": 0.9,
+      "last_latency_ms": 39.66,
+      "last_colo": "HKG",
+      "last_seen": "2026-11-29T20:45:12.592628211Z",
+      "validated": true
+    }
+  }
+}

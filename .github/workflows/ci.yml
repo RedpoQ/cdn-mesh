@@ -1,0 +1,97 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: gofmt -l . | tee /tmp/fmt && test ! -s /tmp/fmt
+      - run: go vet ./...
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+      # Verbose on purpose: one reliability test skips on windows, so CI has to
+      # show the passing line that proves it ran here rather than passing by skipping.
+      - name: reliability tests
+        run: go test -race -v ./internal/routeragent -run 'TestAgentLock|TestResultFile'
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: arm64
+          - goos: linux
+            goarch: amd64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          version="$(git describe --tags --always --dirty)"
+          suffix=""
+          if [ "$GOOS" = "windows" ]; then suffix=".exe"; fi
+          go build -trimpath -ldflags="-s -w -X cdnmesh/internal/build.Version=$version" \
+            -o "cdn-mesh-$GOOS-$GOARCH$suffix" ./cmd/cdn-mesh
+          sha256sum "cdn-mesh-$GOOS-$GOARCH$suffix" > "cdn-mesh-$GOOS-$GOARCH$suffix.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdn-mesh-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            cdn-mesh-${{ matrix.goos }}-${{ matrix.goarch }}*
+
+  router-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: ['386', amd64, arm64, armv5, armv6, armv7, mips, mipsle, mips64, mips64le]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: sh scripts/build-router.sh "${{ matrix.arch }}" dist
+      - name: verify archive
+        working-directory: dist
+        run: sha256sum -c "cdn-mesh-router-linux-${{ matrix.arch }}.tar.gz.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdn-mesh-router-linux-${{ matrix.arch }}
+          path: dist/*
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: publication protocol
+        run: sh verify/run.sh
