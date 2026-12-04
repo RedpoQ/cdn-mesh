@@ -65,6 +65,8 @@ The router keeps previous Top-N seeds and randomly draws about one fifth of the 
 
 With the canary enabled, the controller requires a successful VLESS/XHTTP probe within `verify_max_age_seconds` for automatic promotion and failover. The current subscription continues to serve while `status` shows a candidate in `verify_pending`. Router HTTPS reports are logged and controller probes provide the tunnel evidence for the decision. A liveness probe reads a small target response. If `min_real_speed_mbps` sets a speed floor, the controller can schedule a throughput probe before publishing.
 
+The router's own path reports (`/quality`, every two hours) are the only evidence taken from the network that actually uses the route. They never promote a candidate: reaching an edge from one uplink does not prove the tunnel behind it. They do demote it — `rollback_after` consecutive failures release the active route — which is the case the VPS-side canary cannot see, an edge that stopped working for one uplink while it still answers from the VPS. `explain` shows the count as `client-fail=`.
+
 The `quality_conns` setting splits a candidate's byte budget across concurrent sessions. Each session skips a warm-up portion before timing payload delivery. The throughput estimate sums their individual rates.
 
 ## Compare two IPs from the client network

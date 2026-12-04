@@ -570,6 +570,9 @@ func explainLine(candidate map[string]any, now time.Time) string {
 	if latency := number("probe_latency_ms"); latency > 0 {
 		pathText = fmt.Sprintf(" path=%5.1fms", latency)
 	}
+	if failures := number("client_path_failures"); failures > 0 {
+		pathText += fmt.Sprintf(" client-fail=%d", int(failures))
+	}
 	ageText := ""
 	if stamp, ok := candidate["last_seen"].(string); ok && stamp != "" {
 		if at, err := time.Parse(time.RFC3339Nano, stamp); err == nil {

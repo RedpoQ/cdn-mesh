@@ -741,6 +741,11 @@ func (e *Engine) automaticChoice(state *model.PolicyState, now time.Time) (*mode
 			reason = "active candidate failed threshold"
 		case e.Config.VerifyBeforePromote && active.LastTunnelAt != nil && active.RealFailures >= e.Config.RollbackAfter:
 			reason = "active candidate failed real-path probe"
+		case active.ClientPathFailures >= e.Config.RollbackAfter:
+			// The network that uses this route could not complete a request through
+			// it, repeatedly. The canary may still reach the edge from the VPS; that
+			// does not help the client sitting behind this uplink.
+			reason = "active candidate failed the client path probe"
 		}
 		if reason != "" {
 			fallback := e.bestMatching(state, state.ActiveIP, now, func(c *model.CandidateState) bool {
@@ -792,6 +797,16 @@ func (e *Engine) automaticChoice(state *model.PolicyState, now time.Time) (*mode
 	}
 }
 
+// clientPathFailed reports a candidate the network that uses the route has
+// recently failed to reach. The canary cannot see the uplink, so without this a
+// route released for that reason would be published again as soon as the
+// VPS-side score liked it, and the network would be handed back the edge it just
+// lost. A failure ages out with real_ttl_seconds, which matches the router's
+// report interval: it blocks a return while it is current, not forever.
+func (e *Engine) clientPathFailed(c *model.CandidateState, now time.Time) bool {
+	return c.ClientPathFailures >= e.Config.RollbackAfter && fresh(c.LastClientPathAt, now, e.Config.RealTTLSeconds)
+}
+
 // outOfSpec reports an incumbent that breaks a limit the operator wrote down:
 // an allowed-edge list, a real-path speed floor, or a latency ceiling. Those are
 // rules rather than preferences, so they are enforced without waiting for a
@@ -841,6 +856,9 @@ func (e *Engine) bestForVerification(state *model.PolicyState, now time.Time, re
 		if !e.qualifiedForProbeWith(c, now, required) || (c.RealFailures > 0 && fresh(c.LastTunnelAt, now, e.Config.VerifyMaxAgeSeconds)) {
 			return false
 		}
+		if e.clientPathFailed(c, now) {
+			return false
+		}
 		if requireSpeed {
 			return e.hasFreshSpeed(c, now) && e.realPathOK(c, now)
 		}
@@ -855,12 +873,55 @@ func (e *Engine) ObserveQuality(q model.QualityResult) (*model.PolicyDecision, e
 	return e.observeQuality(q, true)
 }
 
-// ObservePath handles reports from the router. A path report cannot confirm a tunnel.
+// ObservePath handles reports from the router: a real request through the
+// tunnel, made from the network that actually uses the proxy.
+//
+// A path report cannot confirm a tunnel, so it is never allowed to promote. When
+// the confirm-before-publish gate is on it used to be dropped entirely, which
+// left the controller with no view of what the reporting network can reach: the
+// canary measures the edge from the VPS, and an edge that is unreachable from
+// the router's uplink stays invisible until the next scan. It is kept as
+// demotion evidence instead.
 func (e *Engine) ObservePath(q model.QualityResult) (*model.PolicyDecision, error) {
 	if e.Config.VerifyBeforePromote || e.Config.MinRealSpeedMbps > 0 {
-		return nil, nil
+		return e.observeClientPath(q)
 	}
 	return e.observeQuality(q, false)
+}
+
+// observeClientPath records what the reporting network's own request did, and
+// stops there. Only the failure count moves: the tunnel evidence, the probe
+// window, and the throughput numbers stay exactly as the canary left them, so no
+// path report can promote a candidate or stand in for a missing probe.
+func (e *Engine) observeClientPath(q model.QualityResult) (*model.PolicyDecision, error) {
+	state, err := e.load(q.NetworkID, q.VPSID)
+	if err != nil {
+		return nil, err
+	}
+	c := state.Candidates[q.CandidateIP]
+	if c == nil {
+		// Nothing to demote, and this report is not evidence that a candidate
+		// exists: the ranking only learns candidates from measurements.
+		return nil, nil
+	}
+	seen := q.ObservedAt
+	if c.LastClientPathAt != nil && seen.Before(*c.LastClientPathAt) {
+		return nil, nil
+	}
+	c.LastClientPathAt = &seen
+	if q.Success {
+		c.ClientPathFailures = 0
+	} else {
+		c.ClientPathFailures++
+	}
+	decision, err := e.decideAutomatic(state, e.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := e.save(state); err != nil {
+		return nil, fmt.Errorf("save client path policy state: %w", err)
+	}
+	return decision, nil
 }
 
 func (e *Engine) observeQuality(q model.QualityResult, tunnelProbe bool) (*model.PolicyDecision, error) {

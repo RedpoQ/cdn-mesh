@@ -152,6 +152,13 @@ type CandidateState struct {
 	RealFailures        int             `json:"real_failures,omitempty"`
 	LastRealAt          *time.Time      `json:"last_real_at,omitempty"`
 	LastTunnelAt        *time.Time      `json:"last_tunnel_at,omitempty"`
+	// ClientPathFailures counts consecutive requests the reporting network (the
+	// router) could not complete through the tunnel to this candidate. It never
+	// promotes anything: a hello from the network that uses the route is not a
+	// tunnel probe. It is the only evidence that the edge stopped working for the
+	// network it was selected for.
+	ClientPathFailures int        `json:"client_path_failures,omitempty"`
+	LastClientPathAt   *time.Time `json:"last_client_path_at,omitempty"`
 }
 
 // ProbeSample is one real-path liveness sample. It is cheap (a single
