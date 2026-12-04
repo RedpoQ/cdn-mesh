@@ -1,6 +1,6 @@
 [Unit]
 Description=CDN Mesh router scan (balanced tier)
-Documentation=https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/setup.md
+Documentation=https://github.com/RedpoQ/cdn-mesh/blob/main/docs/setup.md
 
 [Timer]
 # Twice a day, offset from any existing scan job on the WAN.

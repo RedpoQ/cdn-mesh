@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh-router/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh-router?display_name=tag" alt="Release"></a>
-  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh-router/total" alt="Downloads"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh/actions/workflows/ci.yml"><img src="https://github.com/RedpoQ/cdn-mesh/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh/releases/latest"><img src="https://img.shields.io/github/v/release/RedpoQ/cdn-mesh?display_name=tag" alt="Release"></a>
+  <a href="https://github.com/RedpoQ/cdn-mesh/releases"><img src="https://img.shields.io/github/downloads/RedpoQ/cdn-mesh/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/Go-1.24-00ADD8?logo=go" alt="Go 1.24">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
   <a href="README.md">简体中文</a> ·
-  <a href="https://github.com/RedpoQ/cdn-mesh-router/releases/latest">Download</a> ·
+  <a href="https://github.com/RedpoQ/cdn-mesh/releases/latest">Download</a> ·
   <a href="docs/setup.md">Setup</a> ·
   <a href="docs/operations.md">Operations</a> ·
   <a href="#faq">FAQ</a>

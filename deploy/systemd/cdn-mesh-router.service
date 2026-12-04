@@ -1,6 +1,6 @@
 [Unit]
 Description=CDN Mesh router scan
-Documentation=https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/setup.md
+Documentation=https://github.com/RedpoQ/cdn-mesh/blob/main/docs/setup.md
 Wants=network-online.target
 After=network-online.target
 

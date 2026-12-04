@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安装与首次验证
-    url: https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/setup.md
+    url: https://github.com/RedpoQ/cdn-mesh/blob/main/docs/setup.md
     about: 部署顺序、systemd、Tunnel ingress、模板生成
   - name: 运维与回滚
-    url: https://github.com/RedpoQ/cdn-mesh-router/blob/main/docs/operations.md
+    url: https://github.com/RedpoQ/cdn-mesh/blob/main/docs/operations.md
     about: 状态、调参、回滚、诊断、资源开销
   - name: 安全问题
-    url: https://github.com/RedpoQ/cdn-mesh-router/blob/main/SECURITY.md
+    url: https://github.com/RedpoQ/cdn-mesh/blob/main/SECURITY.md
     about: 请走私密 advisory，不要开公开 issue

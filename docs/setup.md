@@ -4,7 +4,7 @@
 
 ### 1. Get the binaries and inspect a node
 
-Download the matching files from [Releases](https://github.com/RedpoQ/cdn-mesh-router/releases). Each release publishes the full VPS binary for Linux AMD64/ARM64 and Windows AMD64, plus a router package for every supported architecture, each with its own checksum, and a combined `SHA256SUMS`.
+Download the matching files from [Releases](https://github.com/RedpoQ/cdn-mesh/releases). Each release publishes the full VPS binary for Linux AMD64/ARM64 and Windows AMD64, plus a router package for every supported architecture, each with its own checksum, and a combined `SHA256SUMS`.
 
 | Target | Asset |
 | --- | --- |
