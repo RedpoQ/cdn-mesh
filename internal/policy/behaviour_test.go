@@ -148,3 +148,57 @@ func TestPinnedCandidateNeverRollsBack(t *testing.T) {
 		t.Fatal("the guard should report that a healthy candidate exists while the pinned one fails")
 	}
 }
+
+// The deployment log for 2026-12-01T17:09Z..2026-12-02T21:49Z recorded twenty
+// promotions between two Cloudflare addresses that were within a few percent of
+// each other, one every cooldown period, each of them republishing the
+// subscription and forcing the client to reload its whole configuration. A
+// candidate that was just replaced must therefore earn a wider lead before it
+// takes the route back; the second half of this test is the same route being
+// taken back when the lead is real.
+func TestReplacedCandidateNeedsAWiderLeadToReturn(t *testing.T) {
+	now := time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC)
+	e := newQualityEngine(t, &now)
+	incumbent, challenger := "104.21.74.239", "172.67.67.138"
+
+	measureAt := func(ip string, speed float64, times int) {
+		t.Helper()
+		for i := 0; i < times; i++ {
+			if _, err := e.Observe(qualityMeasure(ip, speed, true, now)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	measureAt(incumbent, 100, 2)
+	state, err := e.Status("mobile-home", "sj")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.ActiveIP != incumbent {
+		t.Fatalf("expected the first candidate to be published, got %q", state.ActiveIP)
+	}
+
+	// 20% faster: enough to clear the ordinary hysteresis of 15%.
+	now = now.Add(61 * time.Second)
+	measureAt(challenger, 120, 2)
+	if state, _ = e.Status("mobile-home", "sj"); state.ActiveIP != challenger {
+		t.Fatalf("expected the faster candidate to be published, got %q", state.ActiveIP)
+	}
+
+	// The replaced candidate comes back 21% faster than the incumbent: past the
+	// hysteresis, short of the reentry margin. This is the swap the log shows
+	// twenty times, and it must not happen.
+	now = now.Add(61 * time.Second)
+	measureAt(incumbent, 145, 3)
+	if decision, _ := e.Status("mobile-home", "sj"); decision.ActiveIP != challenger {
+		t.Fatalf("a 21%% lead took the route back from %s to %s; a replaced candidate needs the wider margin", challenger, decision.ActiveIP)
+	}
+
+	// 33% faster: a real lead, so the route does move.
+	now = now.Add(61 * time.Second)
+	measureAt(incumbent, 160, 3)
+	if state, _ = e.Status("mobile-home", "sj"); state.ActiveIP != incumbent {
+		t.Fatalf("a real lead should win the route back, still on %q", state.ActiveIP)
+	}
+}

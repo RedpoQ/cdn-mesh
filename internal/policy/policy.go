@@ -44,6 +44,12 @@ type Config struct {
 	// congested uplink the edge location dominates the measurement, so this is a
 	// dimension the ranking cannot infer on its own. Empty means no restriction.
 	AllowedColos []string `json:"allowed_colos"`
+	// ReentryHysteresis is the lead a candidate needs to take the route back from
+	// the candidate it was just replaced by. Two edges of near-equal quality
+	// otherwise trade the top spot once per cooldown, and every swap republishes
+	// the subscription and makes the client reload its whole configuration. Zero
+	// means twice Hysteresis.
+	ReentryHysteresis float64 `json:"reentry_hysteresis"`
 }
 
 // probeWindow bounds how many liveness samples are retained per candidate.
@@ -52,7 +58,8 @@ const probeWindow = 6
 func DefaultConfig() Config {
 	return Config{
 		MinSpeedMbps: 5, MaxLoss: 0.05, PromoteAfter: 2, RollbackAfter: 2,
-		CooldownSeconds: 1800, Hysteresis: 0.15, MaxCandidates: 32, CandidateTTLSeconds: 36 * 3600,
+		CooldownSeconds: 1800, Hysteresis: 0.15, ReentryHysteresis: 0.30,
+		MaxCandidates: 32, CandidateTTLSeconds: 36 * 3600,
 		DegradeMargin: 0.4, ScoreHalfLifeSecs: 6 * 3600, ValidationTTLSecs: 26 * 3600,
 		SampleWindow: 8, MinRealSpeedMbps: 0, RealTTLSeconds: 2 * 3600,
 		LatencyCeilingMS: 0, ProbeMinSamples: 3, ProbeTTLSeconds: 15 * 60,
@@ -91,11 +98,17 @@ func (c Config) withDefaults() Config {
 	if c.CooldownSeconds < 0 {
 		c.CooldownSeconds = 0
 	}
+	if c.ReentryHysteresis <= 0 {
+		c.ReentryHysteresis = 2 * c.Hysteresis
+	}
+	if c.ReentryHysteresis < c.Hysteresis {
+		c.ReentryHysteresis = c.Hysteresis
+	}
 	return c
 }
 
 func (c Config) Validate() error {
-	if c.MinSpeedMbps < 0 || c.MaxLoss < 0 || c.MaxLoss > 1 || c.Hysteresis < 0 {
+	if c.MinSpeedMbps < 0 || c.MaxLoss < 0 || c.MaxLoss > 1 || c.Hysteresis < 0 || c.ReentryHysteresis < 0 {
 		return fmt.Errorf("invalid policy thresholds")
 	}
 	if c.DegradeMargin < 0 || c.DegradeMargin > 1 || c.MinRealSpeedMbps < 0 {
@@ -751,9 +764,6 @@ func (e *Engine) automaticChoice(state *model.PolicyState, now time.Time) (*mode
 		// its throughput. Expired speed evidence alone does not signal failure.
 		return nil, "", ""
 	}
-	if !e.eligible(active, now) {
-		return e.bestForVerification(state, now, false), "promote", "active candidate no longer eligible"
-	}
 	challenger := e.bestForVerification(state, now, compareThroughput)
 	if challenger == nil {
 		return nil, "", ""
@@ -761,14 +771,59 @@ func (e *Engine) automaticChoice(state *model.PolicyState, now time.Time) (*mode
 	activeScore := e.standing(active, now)
 	challengerScore := e.standing(challenger, now)
 	reference := e.referenceStanding(active, now)
+	margin := e.reentryMargin(state, challenger)
+	if !e.eligible(active, now) {
+		// The incumbent is out of specification but is still carrying traffic.
+		// An explicit limit the operator set is enforced at once; a sample window
+		// that merely looks weaker than a challenger's is not, so a single bad
+		// measurement cannot hand the route over on its own.
+		if e.outOfSpec(active, now) || challengerScore > activeScore*(1+margin) {
+			return challenger, "promote", "active candidate no longer eligible"
+		}
+		return nil, "", ""
+	}
 	switch {
-	case reference > 0 && activeScore < reference*(1-e.Config.DegradeMargin) && challengerScore > activeScore:
+	case reference > 0 && activeScore < reference*(1-e.Config.DegradeMargin) && challengerScore > activeScore*(1+margin):
 		return challenger, "promote", "active candidate degraded below its recent peak"
-	case challengerScore > activeScore*(1+e.Config.Hysteresis):
+	case challengerScore > activeScore*(1+margin):
 		return challenger, "promote", "challenger exceeded hysteresis threshold"
 	default:
 		return nil, "", ""
 	}
+}
+
+// outOfSpec reports an incumbent that breaks a limit the operator wrote down:
+// an allowed-edge list, a real-path speed floor, or a latency ceiling. Those are
+// rules rather than preferences, so they are enforced without waiting for a
+// challenger to outscore the route they disqualify.
+func (e *Engine) outOfSpec(c *model.CandidateState, now time.Time) bool {
+	if c == nil {
+		return false
+	}
+	if len(e.Config.AllowedColos) > 0 && !e.coloAllowed(c.LastColo) {
+		return true
+	}
+	if e.Config.MinRealSpeedMbps > 0 && e.hasFreshSpeed(c, now) && c.RealSpeedMbps < e.Config.MinRealSpeedMbps {
+		return true
+	}
+	if e.Config.LatencyCeilingMS > 0 && (!e.Config.VerifyBeforePromote || c.LastTunnelAt != nil) {
+		if latency, ok := e.probeLatency(c, now); ok && latency > e.Config.LatencyCeilingMS {
+			return true
+		}
+	}
+	return false
+}
+
+// reentryMargin is the lead a challenger needs to take the route. A candidate
+// that was just replaced needs a wider one: the deployment log recorded twenty
+// promotions in thirty hours between two Cloudflare addresses within a few
+// percent of each other, and every one of them republished the subscription and
+// forced the client to reload its whole configuration.
+func (e *Engine) reentryMargin(state *model.PolicyState, challenger *model.CandidateState) float64 {
+	if challenger != nil && state.PreviousIP != "" && challenger.IP == state.PreviousIP {
+		return math.Max(e.Config.Hysteresis, e.Config.ReentryHysteresis)
+	}
+	return e.Config.Hysteresis
 }
 
 func (e *Engine) bestForVerification(state *model.PolicyState, now time.Time, requireSpeed bool) *model.CandidateState {

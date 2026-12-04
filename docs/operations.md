@@ -251,6 +251,7 @@ cdn-mesh quality --template /etc/cdn-mesh/templates/sj.yaml --ip 104.21.74.239 \
 | `min_speed_mbps` | Hard floor on the latest sample. Raise until marginal IPs are rejected. |
 | `max_loss` | Hard ceiling on loss. Above ~5% a proxy entrance is unusable. |
 | `hysteresis` | How much more end-to-end throughput a challenger must deliver to take over. |
+| `reentry_hysteresis` | How much more it must deliver to take the route back from the candidate that just replaced it. Defaults to twice `hysteresis`; without it two near-equal edges trade the top spot every cooldown. |
 | `degrade_margin` | How far the incumbent must fall below its own reference before it is replaced. |
 | `score_half_life_seconds` | How fast an old sample stops counting. |
 | `validation_ttl_seconds` | How long a validation is trusted. Keep it above the router upload interval. |
